@@ -1,0 +1,111 @@
+// This is your Prisma schema file,
+// learn more about it in the docs: https://pris.ly/d/prisma-schema
+
+// Get a free hosted Postgres database in seconds: `npx create-db`
+
+generator client {
+  provider = "prisma-client"
+  output   = "../src/app/generated/prisma"
+}
+
+datasource db {
+  provider = "postgresql"
+}
+
+model User {
+  id          String     @id @default(cuid())
+  email       String     @unique
+  firstName   String     @map("first_name")
+  lastName    String     @map("last_name")
+  avatarUrl   String?    @map("avatar_url")
+  createdAt   DateTime   @default(now()) @map("created_at")
+  updatedAt   DateTime   @updatedAt @map("updated_at")
+  decisions   Decision[]
+  ledProjects Project[]
+
+  @@map("users")
+}
+
+model Project {
+  id         String           @id @default(cuid())
+  name       String
+  slug       String           @unique
+  overview   String           @db.Text
+  techStack  String[]         @map("tech_stack")
+  lifecycle  ProjectLifecycle @default(ACTIVE)
+  repository String? // "acme/identity-platform"; null = "Not connected"
+  color      String           @default("#82c2dc") // sidebar dot
+
+  leadId String? @map("lead_id")
+  lead   User?   @relation(fields: [leadId], references: [id], onDelete: SetNull)
+
+  decisions Decision[]
+  createdAt DateTime   @default(now()) @map("created_at")
+  updatedAt DateTime   @updatedAt @map("updated_at")
+
+  @@map("projects")
+}
+
+enum ProjectLifecycle {
+  PLANNING
+  ACTIVE
+  MAINTENANCE
+  DEPRECATED
+  ARCHIVED
+
+  @@map("project_lifecycle")
+}
+
+enum DecisionStatus {
+  DRAFT
+  PROPOSED
+  ACCEPTED
+  REJECTED
+  DEPRECATED
+  SUPERSEDED
+  BLOCKED
+
+  @@map("decision_status")
+}
+
+model Decision {
+  id     String         @id @default(cuid())
+  number Int // ADR-024; next = max(number)+1 inside a transaction
+  title  String
+  status DecisionStatus @default(DRAFT)
+  tags   Tag[]          @relation("decision_tags")
+
+  // whole decision document as MDX (## Context, ## Decision drivers, ... callouts, diagrams)
+  content String @db.Text
+
+  projectId String  @map("project_id")
+  project   Project @relation(fields: [projectId], references: [id], onDelete: Cascade)
+  authorId  String  @map("author_id")
+  author    User    @relation(fields: [authorId], references: [id])
+
+  // "revisiting over time": a new ADR replaces an old one
+  supersedesId String?   @unique @map("supersedes_id")
+  supersedes   Decision? @relation("supersedes", fields: [supersedesId], references: [id])
+  supersededBy Decision? @relation("supersedes")
+
+  // sidebar "Related decisions" (implicit m2m, store one direction, query both)
+  related   Decision[] @relation("related_decisions")
+  relatedTo Decision[] @relation("related_decisions")
+
+  createdAt DateTime @default(now()) @map("created_at")
+  updatedAt DateTime @updatedAt @map("updated_at")
+
+  @@unique([projectId, number])
+  @@index([status])
+  @@map("decisions")
+}
+
+model Tag {
+  id        String     @id @default(cuid())
+  name      String     @unique // lowercase, e.g. "messaging"
+  createdAt DateTime   @default(now()) @map("created_at")
+  decisions Decision[] @relation("decision_tags")
+  color     String     @default("#5EB1EF")
+
+  @@map("tags")
+}

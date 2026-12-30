@@ -30,21 +30,14 @@
 
 @theme inline {
   --color-background: var(--background-base);
-  --color-foreground: var(--background-interactive);
+  --color-foreground: var(--text-primary);
   --font-sans: var(--font-dm-sans);
   --font-mono: var(--font-ibm-plex-mono);
   --font-serif: var(--font-newsreader);
 }
 
-@media (prefers-color-scheme: dark) {
-  :root {
-    --background: var(--background-base);
-    --foreground: var(--background-interactive);
-  }
-}
-
 body {
-  background: var(--background-interactive);
+  background: var(--background-base);
   color: var(--text-primary);
   font-family: var(--font-dm-sans), system-ui, sans-serif;
 }
